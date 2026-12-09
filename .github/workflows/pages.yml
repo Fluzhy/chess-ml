@@ -21,6 +21,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Give this deploy a unique cache version (so phones fetch the new files)
+        run: sed -i "s/^const VERSION = .*/const VERSION = 'chess-ml-${GITHUB_SHA::10}';/" web/sw.js && grep "^const VERSION" web/sw.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

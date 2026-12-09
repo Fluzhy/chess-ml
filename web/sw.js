@@ -1,5 +1,6 @@
 // Service worker: caches the whole app (incl. the ONNX model and the WASM runtime) so it
-// works offline. Bump VERSION whenever any file changes, so clients pick up the update.
+// works offline. The GitHub Pages workflow replaces VERSION with the commit id on every deploy,
+// so installed apps pick up updates automatically. (Bump it by hand only for other hosting.)
 const VERSION = 'chess-ml-v3';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',

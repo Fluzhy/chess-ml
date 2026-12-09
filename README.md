@@ -6,6 +6,9 @@ A chess engine that learns from real Lichess games: a residual neural network wi
 AlphaZero / Leela Chess Zero recipe, trained on human games. Runs in the browser as an
 installable, offline-capable web app (desktop + iPhone).
 
+**On Windows and not a "PC person"? Follow [windows/HOW-TO.md](windows/HOW-TO.md)**: four
+double-click files, no typing commands.
+
 See [PLAN.md](PLAN.md) for the architecture, encoding details and phase checklist.
 
 ## Setup
@@ -97,8 +100,8 @@ policy probability, best line, best-move arrow; tap a row to play it); move list
 navigation (← → keys), undo, new game, flip, PGN/FEN import, copy, download. The game is saved
 in the browser, so it survives reloads.
 
-**After changing any file in `web/`, bump `VERSION` in `web/sw.js`.** Otherwise installed
-copies keep serving the cached old version.
+The GitHub Pages workflow stamps a new cache version into `web/sw.js` on every deploy, so
+installed apps update automatically. (If you host elsewhere, bump `VERSION` in `web/sw.js` by hand.)
 
 ### Free hosting on GitHub Pages
 

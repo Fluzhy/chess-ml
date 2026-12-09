@@ -108,7 +108,10 @@ def main(argv=None):
     train = load_split(args.data, "train", args.max_train or None)
     val = load_split(args.data, "val", args.max_val or None)
     if device.type == "cuda":
-        train = {k: v.pin_memory() for k, v in train.items()}
+        try:
+            train = {k: v.pin_memory() for k, v in train.items()}
+        except RuntimeError:  # some ROCm/Windows setups can't pin memory; training still works
+            pass
     print(f"loaded {len(train['move']):,} train / {len(val['move']):,} val positions in {time.time() - t:.0f}s")
 
     model = build_model(dict(blocks=args.blocks, filters=args.filters, se=not args.no_se)).to(device)
