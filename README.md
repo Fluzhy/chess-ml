@@ -80,6 +80,49 @@ python -m eval.match nn:runs/main/last.pt:200 sf:elo=1500 --games 40   # needs S
 python -m eval.gauntlet runs/main --sims 100 --games 20                # random + checkpoints + Stockfish
 ```
 
+## 6. Web app (play + analysis, works offline)
+
+`web/` is a static site with no build step: plain ES modules, chess.js for the rules, and
+onnxruntime-web (WASM) running the network + MCTS in a Web Worker.
+
+```bash
+python -m training.export_onnx runs/main/last.pt web/model/model.onnx   # put your model in
+python -m http.server 8000 --directory web                            # open http://localhost:8000
+```
+
+Features: drag-and-drop and tap-to-move (mouse + touch), legal-move dots, last-move/check
+highlights, promotion picker; **Play** (choose colour + strength = simulations per move) and
+**Analyze** (eval bar with White's expected score, network W/D/L, top moves with search share +
+policy probability, best line, best-move arrow; tap a row to play it); move list with
+navigation (← → keys), undo, new game, flip, PGN/FEN import, copy, download. The game is saved
+in the browser, so it survives reloads.
+
+**After changing any file in `web/`, bump `VERSION` in `web/sw.js`.** Otherwise installed
+copies keep serving the cached old version.
+
+### Free hosting on GitHub Pages
+
+1. Push this repo to GitHub as a **public** repo (free Pages needs public; private works with
+   GitHub Pro, or use Cloudflare Pages / Netlify, which serve the `web/` folder for free too).
+2. On GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. Push to `main`. The workflow `.github/workflows/pages.yml` publishes `web/`.
+   The URL is `https://<your-user>.github.io/chess-ml/` (shown under Settings → Pages and in the
+   Actions run).
+
+### Install on iPhone
+
+Open the URL in **Safari** → Share button → **Add to Home Screen**. It opens full-screen like
+an app. After the first visit everything (including the model) is cached, so it works offline.
+To get an update, open it while online, then close and reopen it.
+
+### Tests for the web app
+
+```bash
+node --test tests/js/*.test.mjs                        # encoding parity + JS MCTS
+python -m http.server 8765 --directory web &           # then, with Playwright installed:
+node tests/web/e2e.cjs http://localhost:8765/          # desktop mouse + iPhone touch emulation
+```
+
 ## Layout
 
 ```

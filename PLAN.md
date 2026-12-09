@@ -105,17 +105,33 @@ value, first-play urgency for unvisited children, optional Dirichlet noise
 - [ ] W/D/L + Elo estimate with error bars
 
 ### Phase 5 — Self-play (optional, later)
-- [ ] Compute estimate first (ask before starting)
+- [x] Compute estimate (below). **Not started: waiting for the go-ahead.**
+
+  Cost is dominated by network evaluations: games x plies x simulations/move.
+  With 200 simulations/move and ~120 plies per self-play game, that is ~24,000 evaluations per game.
+  | Self-play volume | Evaluations | This cloud CPU (4 cores, ~5k evals/s) | Your RX 9060 XT + desktop CPU (~30-60k evals/s*) |
+  |---|---|---|---|
+  | 20k games (a smoke test of the loop) | 0.5 B | ~1 day | ~3-5 h |
+  | 200k games (first real gains possible) | 5 B | ~12 days | ~1-2 days |
+  | 1M+ games (AlphaZero-like progress for a small net) | 24 B+ | months | ~1-2 weeks |
+  *Throughput is bounded by the Python tree search feeding the GPU (one process per CPU core,
+  batched leaves), not by the GPU itself; small 6x64 nets evaluate very fast.
+  Retraining between generations is cheap (minutes to an hour per generation on the GPU), and each
+  gating match (e.g. 200 games at 200 sims) is ~1-2 % extra.
+  Expectation: starting from the supervised net, early self-play generations often get *weaker*
+  before they get stronger (the gating match keeps them from replacing the current model). Cheaper
+  ways to gain strength come first: (1) a bigger net (10x128) trained on more Lichess data on the GPU
+  (the full month is ~15x more games), (2) more search simulations at play time.
 - [ ] Self-play loop, retraining, gating match (new model must beat old)
 
 ### Phase 6 — Web UI (PWA)
 - [x] JS encoding identical to Python (verified by shared golden-vector test)
-- [ ] MCTS in a Web Worker using onnxruntime-web
-- [ ] Board: drag & drop + tap-to-move, legal-move/last-move/check highlights, promotion picker
-- [ ] Play vs engine (colour, strength = simulations), analysis mode (win %, top moves with probabilities, best line)
-- [ ] Move list, undo, new game, flip, PGN/FEN import + export
-- [ ] PWA manifest + service worker (offline), iPhone home-screen install
-- [ ] Free hosting instructions (GitHub Pages)
+- [x] MCTS in a Web Worker using onnxruntime-web
+- [x] Board: drag & drop + tap-to-move, legal-move/last-move/check highlights, promotion picker
+- [x] Play vs engine (colour, strength = simulations), analysis mode (win %, top moves with probabilities, best line)
+- [x] Move list, undo, new game, flip, PGN/FEN import + export
+- [x] PWA manifest + service worker (offline), iPhone home-screen install
+- [x] Free hosting instructions (GitHub Pages)
 
 ## Status log
 - **Phase 1 done** (2026-12-09). Source: first 2 GB of `lichess_db_standard_rated_2026-11.pgn.zst`
@@ -131,3 +147,8 @@ value, first-play urgency for unvisited children, optional Dirichlet noise
   avoid stalemate, defend mate threats; 1,500 sims/s on 1 CPU thread with the 6x64 net (ONNX).
 - Python <-> JS parity: 6,370 golden positions match exactly (compact encoding, full planes,
   every legal move's policy index, repetition, en passant, terminal rules).
+- Phase 6 built and tested: 19/19 end-to-end checks in headless Chromium (desktop mouse + iPhone 13
+  touch emulation: click/tap/drag moves, engine replies, undo, navigation, flip, PGN/FEN
+  round-trip, promotion picker, mate/threefold detection, reload persistence, offline via service
+  worker). JS MCTS ~340-370 sims/s in Chromium on 1 WASM thread with the 6x64 net (while training
+  ran on the other cores). GitHub Pages deploy workflow in .github/workflows/pages.yml.

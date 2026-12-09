@@ -7,3 +7,4 @@ runs/
 *.pt
 *.tmp
 node_modules/
+chess-ml/

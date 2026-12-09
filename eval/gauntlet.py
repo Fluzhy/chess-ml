@@ -66,8 +66,14 @@ def main(argv=None):
         r["label"] = label
         if anchor is not None:
             r["anchor_elo"] = anchor
-            r["est_elo"] = anchor + r["elo_diff"]
-        print(format_result(r) + (f"  => est. Elo ~{r['est_elo']}" if anchor is not None else ""))
+            if r["score"] <= 0.0:      # only an upper bound is known
+                r["est_elo_text"] = f"< {anchor + r['elo_high']}"
+            elif r["score"] >= 1.0:    # only a lower bound is known
+                r["est_elo_text"] = f"> {anchor + r['elo_low']}"
+            else:
+                r["est_elo"] = anchor + r["elo_diff"]
+                r["est_elo_text"] = f"~{r['est_elo']} ({anchor + r['elo_low']}..{anchor + r['elo_high']})"
+        print(format_result(r) + (f"  => est. Elo {r['est_elo_text']}" if anchor is not None else ""))
         results.append(r)
         return r
 
@@ -83,12 +89,13 @@ def main(argv=None):
                 if r["score"] < args.stop_sf_below:
                     break
 
-    anchored = [r for r in results if "est_elo" in r and 0.05 < r["score"] < 0.95]
+    anchored = [r for r in results if "est_elo" in r]
     if anchored:  # weight by information: matches with scores near 50% are most informative
         w = [r["score"] * (1 - r["score"]) for r in anchored]
-        est = round(sum(wi * r["est_elo"] for wi, r in zip(w, anchored)) / sum(w))
+        est = str(round(sum(wi * r["est_elo"] for wi, r in zip(w, anchored)) / sum(w)))
     else:
-        est = None
+        bounds = [r["est_elo_text"] for r in results if "est_elo_text" in r]
+        est = " and ".join(bounds) if bounds else None
 
     lines = [f"# Strength report: `{os.path.basename(model)}`", "",
              f"- step: {step}, simulations/move: {args.sims}, games/match: {args.games}, "
@@ -96,8 +103,8 @@ def main(argv=None):
              "| Opponent | W | D | L | Score | Elo diff (95% CI) | Est. Elo |", "|---|---|---|---|---|---|---|"]
     for r in results:
         lines.append(f"| {r['label']} | {r['wins']} | {r['draws']} | {r['losses']} | {100 * r['score']:.0f}% | "
-                     f"{r['elo_diff']:+d} ({r['elo_low']:+d}..{r['elo_high']:+d}) | {r.get('est_elo', '')} |")
-    lines += ["", f"**Rough Elo estimate (Stockfish-anchored): {est if est is not None else 'n/a (no informative Stockfish match)'}**",
+                     f"{r['elo_diff']:+d} ({r['elo_low']:+d}..{r['elo_high']:+d}) | {r.get('est_elo_text', '')} |")
+    lines += ["", f"**Rough Elo estimate (Stockfish-anchored): {est if est is not None else 'n/a (Stockfish not run)'}**",
               "", "Scores of 0% or 100% only bound the Elo difference (shown clipped at +-1200)."]
     report = "\n".join(lines)
     tag = f"step{step}" if step is not None else "model"
