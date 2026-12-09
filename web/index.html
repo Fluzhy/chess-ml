@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>chess-ml</title>
+  <meta name="description" content="A neural-network chess engine (policy/value net + MCTS) trained on Lichess games. Runs offline in your browser.">
+  <meta name="theme-color" content="#1d1f23">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="chess-ml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body data-mode="play">
+  <header class="topbar">
+    <div class="brand"><img src="pieces/wN.svg" alt="" class="logo">chess-ml</div>
+    <nav class="modes" aria-label="Mode">
+      <button class="mode-btn" data-mode="play">Play</button>
+      <button class="mode-btn" data-mode="analyze">Analyze</button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="board-area">
+      <div class="board-wrap">
+        <div id="evalbar" class="evalbar" title="White's expected score"><div class="fill"></div></div>
+        <div id="board"></div>
+      </div>
+      <div class="status-row">
+        <div id="status" class="status">Loading engine…</div>
+        <div id="eval-number" class="eval-number"></div>
+      </div>
+    </section>
+
+    <section class="side">
+      <div class="controls">
+        <button id="btn-new" title="New game">＋ New</button>
+        <button id="btn-undo" title="Take back">↶ Undo</button>
+        <button id="btn-flip" title="Flip board (F)">⇅ Flip</button>
+        <button id="btn-io" title="Import / export PGN or FEN">⇄ PGN/FEN</button>
+      </div>
+
+      <div class="panel play-only">
+        <div class="row"><span class="muted">Engine strength</span><span id="strength-label"></span></div>
+      </div>
+
+      <div id="analysis" class="panel analyze-only">
+        <div class="row">
+          <button id="btn-analyze" class="primary">▶ Analyze</button>
+          <span id="analysis-state" class="muted"></span>
+          <span id="nodes" class="muted right"></span>
+        </div>
+        <div id="wdl" class="muted small"></div>
+        <div class="label">Best line</div>
+        <div class="best-line"></div>
+        <table class="top-moves">
+          <thead><tr><th>Move</th><th title="Share of search visits">Search</th><th title="Network's first instinct">Policy</th><th title="White's expected score after the move">White</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="panel moves-panel">
+        <div class="nav">
+          <button id="nav-first" aria-label="First move">⏮</button>
+          <button id="nav-prev" aria-label="Previous move">◀</button>
+          <button id="nav-next" aria-label="Next move">▶</button>
+          <button id="nav-last" aria-label="Last move">⏭</button>
+        </div>
+        <div id="moves" class="moves"></div>
+      </div>
+      <div id="model-info" class="muted small footer-info"></div>
+    </section>
+  </main>
+
+  <dialog id="newgame">
+    <form id="ng-form" method="dialog">
+      <h2>New game</h2>
+      <div class="label">You play</div>
+      <div class="choice">
+        <label><input type="radio" name="color" value="w" checked><img src="pieces/wK.svg" alt="">White</label>
+        <label><input type="radio" name="color" value="random"><span class="rnd">?</span>Random</label>
+        <label><input type="radio" name="color" value="b"><img src="pieces/bK.svg" alt="">Black</label>
+      </div>
+      <label class="label" for="ng-strength">Engine strength (search simulations per move)</label>
+      <select id="ng-strength"></select>
+      <div class="buttons">
+        <button type="button" id="ng-cancel">Cancel</button>
+        <button type="submit" class="primary">Start</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="io">
+    <h2>Import / export</h2>
+    <textarea id="io-text" rows="7" placeholder="Paste a PGN or a FEN here to import" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div id="io-error" class="error small"></div>
+    <div class="buttons wrap">
+      <button id="io-import" class="primary">Import</button>
+      <button id="io-copy-pgn">Copy PGN</button>
+      <button id="io-copy-fen">Copy FEN</button>
+      <button id="io-download">Download .pgn</button>
+      <button id="io-close">Close</button>
+    </div>
+  </dialog>
+</body>
+</html>

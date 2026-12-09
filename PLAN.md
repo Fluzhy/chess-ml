@@ -1,0 +1,133 @@
+# ML Chess Engine — Plan
+
+A chess engine that learns from real Lichess games, AlphaZero/Leela style:
+a residual CNN with a **policy head** (which move would a strong player choose?)
+and a **value head** (win / draw / loss from this position), combined with
+**MCTS (PUCT)** at play time. The trained model is exported to **ONNX** and runs
+in the browser (onnxruntime-web, inside a Web Worker) in an installable **PWA**
+that works on desktop and iPhone Safari.
+
+## Repository layout
+
+```
+PLAN.md               this file (architecture + phase checklist)
+README.md             how to run everything
+requirements.txt      Python dependencies
+engine/               shared core: board/move encoding, network, MCTS, game rules glue
+  encoding.py         board -> input planes, move <-> policy index (THE contract with the browser)
+  model.py            residual network (policy + WDL value heads)
+  mcts.py             PUCT Monte Carlo Tree Search
+data/                 download + PGN processing (code); data/raw, data/processed are git-ignored
+  download.py         streams a monthly Lichess .pgn.zst file
+  process.py          filters games, encodes positions, writes compressed shards
+  stats.py            dataset statistics
+training/             training loop, checkpoints, ONNX export
+eval/                 matches vs random / checkpoints / Stockfish, Elo estimates
+web/                  static PWA (HTML/JS, no build step), deployable to GitHub Pages
+tests/                pytest + node tests (incl. Python <-> JS encoding parity)
+```
+
+## Core design decisions
+
+### Board encoding (input: 20 planes × 8 × 8, float32)
+Always from the **side to move's point of view**: if Black is to move the
+board is mirrored vertically (square `s -> s ^ 56`) and colours are swapped,
+so the network always sees "us" moving "up" the board. Chess is symmetric
+under this transform, so no colour plane is needed.
+Square index = `rank*8 + file` (a1 = 0, h8 = 63), plane index `[row=rank][col=file]`.
+
+| Plane | Meaning |
+|------:|---------|
+| 0–5   | our P, N, B, R, Q, K |
+| 6–11  | their P, N, B, R, Q, K |
+| 12    | repetition: this position already occurred earlier in the game (all 1s) |
+| 13–16 | castling rights: our O-O, our O-O-O, their O-O, their O-O-O (all 1s) |
+| 17    | en-passant target square (only if an en-passant capture is actually legal) |
+| 18    | halfmove clock / 100, clipped to 1 (50-move-rule progress) |
+| 19    | constant 1s (lets convolutions see the board edge) |
+
+On disk a position is stored compactly (64-byte mailbox + flags) and expanded
+to planes at training time.
+
+### Move encoding (policy: 73 × 64 = 4672 logits, AlphaZero-style)
+In the same mirrored frame. `index = move_type * 64 + from_square`.
+* types 0–55: queen-like moves, `direction*7 + (distance-1)`, directions
+  N, NE, E, SE, S, SW, W, NW (also used for queen promotions)
+* types 56–63: knight moves
+* types 64–72: under-promotions, `64 + piece*3 + dir` with piece ∈ {N,B,R},
+  dir ∈ {capture-left, straight, capture-right}
+
+Illegal moves are masked out at inference time.
+
+### Network
+Residual CNN: input conv → N residual blocks (two 3×3 convs + BN + ReLU,
+optional squeeze-excitation) → heads.
+* Policy head: 3×3 conv → 1×1 conv to 73 planes → 4672 logits.
+* Value head: 1×1 conv → FC → 3 logits (Win/Draw/Loss for side to move).
+  Win% for the UI = P(W) + ½·P(D); MCTS scalar value = P(W) − P(L).
+* Default size chosen in Phase 2 (6–10 blocks, 64–128 filters).
+
+Loss = cross-entropy(policy, move played) + cross-entropy(WDL, game result).
+
+### Rules
+python-chess in Python, chess.js in the browser. Game-ending conditions used
+everywhere: checkmate, stalemate, insufficient material, threefold repetition
+and the 50-move rule (both applied automatically, as Lichess does).
+
+### Search
+PUCT MCTS: `U = c_puct · P(a) · √N(parent) / (1 + N(a))`, Q from the network's
+value, first-play urgency for unvisited children, optional Dirichlet noise
+(self-play only), batched leaf evaluation with virtual loss (browser).
+
+## Phase checklist
+
+### Phase 1 — Data
+- [x] Shared encoding module (`engine/encoding.py`) + unit tests (move encode/decode round-trip, mirroring, planes)
+- [x] Streaming downloader for one monthly Lichess file (the full month is ~30 GB compressed / ~100 M games, so we stream it and stop after a configurable number of *qualifying* games; `--max-games 0` processes the whole month)
+- [x] Filters: both players ≥ 2000, no bullet/ultrabullet (estimated duration `base + 40·inc < 180 s`), skip `Abandoned` / `Rules infraction` / `Unterminated`, skip time forfeits where the flagged player was winning (engine eval ≥ +2 if the game has evals, otherwise ≥ 3 points of material ahead), skip games shorter than 10 plies
+- [x] Parallel processing into compressed numpy shards; validation split by game (no position leakage)
+- [x] Statistics: games, positions, result distribution, filter reasons
+
+### Phase 2 — Model and training
+- [x] Residual network with policy + WDL value heads
+- [x] Training script: AdamW, LR schedule (warm-up + cosine), checkpoints, resume, logging (loss, top-1 move accuracy, value accuracy), validation
+- [x] GPU detection + guidance/time estimates if no NVIDIA GPU
+- [x] ONNX export + check that ONNX output == PyTorch output
+- [ ] Main training run on the user's AMD RX 9060 XT (ROCm on Windows); a small CPU run
+      (6x64, ~7 M positions) is used meanwhile to build and test the later phases
+
+### Phase 3 — Search
+- [x] PUCT MCTS in Python with configurable simulations
+- [x] Correct terminal handling (mate, stalemate, repetition, 50-move, insufficient material) with tests
+
+### Phase 4 — Measuring strength
+- [x] Match runner: vs random mover, vs earlier checkpoints, vs Stockfish (low skill levels)
+- [ ] W/D/L + Elo estimate with error bars
+
+### Phase 5 — Self-play (optional, later)
+- [ ] Compute estimate first (ask before starting)
+- [ ] Self-play loop, retraining, gating match (new model must beat old)
+
+### Phase 6 — Web UI (PWA)
+- [x] JS encoding identical to Python (verified by shared golden-vector test)
+- [ ] MCTS in a Web Worker using onnxruntime-web
+- [ ] Board: drag & drop + tap-to-move, legal-move/last-move/check highlights, promotion picker
+- [ ] Play vs engine (colour, strength = simulations), analysis mode (win %, top moves with probabilities, best line)
+- [ ] Move list, undo, new game, flip, PGN/FEN import + export
+- [ ] PWA manifest + service worker (offline), iPhone home-screen install
+- [ ] Free hosting instructions (GitHub Pages)
+
+## Status log
+- **Phase 1 done** (2026-12-09). Source: first 2 GB of `lichess_db_standard_rated_2026-11.pgn.zst`
+  (the whole month is 30.9 GB). 6,408,051 games scanned -> **389,008 games kept (6.1 %)** ->
+  **30,221,062 positions** (29.6 M train / 0.61 M val, 632 MB on disk). Results: 1-0 48.5 %,
+  draw 7.6 %, 0-1 44.0 %. Avg rating 2185. Blitz 86 %, rapid 13 %. Rejected: rating 84.3 %,
+  bullet 9.5 %, lost-on-time-while-winning 0.2 %. Processing ~950 games/s on 3 cores (7 min).
+  Tests: 471 pytest cases (encoding round-trip/mirroring/planes, filters, end-to-end).
+- Phase 2 code done: training (resume, cosine LR, checkpoints, val metrics), device check
+  (NVIDIA CUDA / AMD ROCm / Apple MPS / CPU + options), ONNX export verified (max diff 1e-5).
+  CPU benchmark (4 threads): 6x64 ~1,600 pos/s; 8x96 ~570; 10x128 ~310.
+- Phase 3 done: Python MCTS (batched, virtual loss) + exact terminal rules; tests find mates,
+  avoid stalemate, defend mate threats; 1,500 sims/s on 1 CPU thread with the 6x64 net (ONNX).
+- Python <-> JS parity: 6,370 golden positions match exactly (compact encoding, full planes,
+  every legal move's policy index, repetition, en passant, terminal rules).

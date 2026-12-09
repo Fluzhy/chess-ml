@@ -1,0 +1,3 @@
+Chess piece images: "cburnett" set by Colin M.L. Burnett,
+licensed GPLv2+ / CC BY-SA 3.0 (https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces),
+as redistributed in lichess-org/chessground (GPL-3.0).

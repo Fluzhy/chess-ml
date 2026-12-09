@@ -1,0 +1,15 @@
+{
+  "config": {
+    "blocks": 6,
+    "filters": 64,
+    "se": true
+  },
+  "step": 700,
+  "source": "last.pt",
+  "val": null,
+  "input": "planes",
+  "outputs": [
+    "policy",
+    "wdl"
+  ]
+}

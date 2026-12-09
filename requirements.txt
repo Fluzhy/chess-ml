@@ -1,0 +1,7 @@
+chess>=1.10          # python-chess
+zstandard>=0.22
+numpy>=1.26
+torch>=2.3           # NVIDIA: CUDA build; AMD on Windows: AMD's ROCm wheels (see README)
+onnx>=1.16
+onnxruntime>=1.18
+pytest>=8
