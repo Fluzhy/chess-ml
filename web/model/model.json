@@ -4,8 +4,8 @@
     "filters": 64,
     "se": true
   },
-  "step": 700,
-  "source": "last.pt",
+  "step": 7000,
+  "source": "ckpt_0007000.pt",
   "val": null,
   "input": "planes",
   "outputs": [

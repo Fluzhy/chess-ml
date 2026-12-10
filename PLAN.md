@@ -93,8 +93,9 @@ value, first-play urgency for unvisited children, optional Dirichlet noise
 - [x] Training script: AdamW, LR schedule (warm-up + cosine), checkpoints, resume, logging (loss, top-1 move accuracy, value accuracy), validation
 - [x] GPU detection + guidance/time estimates if no NVIDIA GPU
 - [x] ONNX export + check that ONNX output == PyTorch output
-- [ ] Main training run on the user's AMD RX 9060 XT (ROCm on Windows); a small CPU run
-      (6x64, ~7 M positions) is used meanwhile to build and test the later phases
+- [x] Small CPU run (6x64, 7,000 steps x 1,024 = 7.2 M positions, ~1.6 h): val move accuracy
+      top-1 44.7 %, top-5 83.4 %. This model is in the web app for now.
+- [ ] Main training run on the user's AMD RX 9060 XT (ROCm on Windows): see windows/HOW-TO.md
 
 ### Phase 3 — Search
 - [x] PUCT MCTS in Python with configurable simulations
@@ -102,7 +103,7 @@ value, first-play urgency for unvisited children, optional Dirichlet noise
 
 ### Phase 4 — Measuring strength
 - [x] Match runner: vs random mover, vs earlier checkpoints, vs Stockfish (low skill levels)
-- [ ] W/D/L + Elo estimate with error bars
+- [x] W/D/L + Elo estimate with error bars
 
 ### Phase 5 — Self-play (optional, later)
 - [x] Compute estimate (below). **Not started: waiting for the go-ahead.**
@@ -152,3 +153,10 @@ value, first-play urgency for unvisited children, optional Dirichlet noise
   round-trip, promotion picker, mate/threefold detection, reload persistence, offline via service
   worker). JS MCTS ~340-370 sims/s in Chromium on 1 WASM thread with the 6x64 net (while training
   ran on the other cores). GitHub Pages deploy workflow in .github/workflows/pages.yml.
+- **Phase 4 results** for the CPU model (step 7000, 100 sims/move, 20 games per match;
+  full table in eval/reports/cpu6x64_step7000.md):
+  vs random 20-0 | vs step-1000 checkpoint 20-0 | vs step 3000 +17 =2 -1 | vs step 6000 +5 =7 -8
+  (equal within noise) | vs Stockfish skill 0 +15 =2 -3 | vs Stockfish UCI_Elo 1500 +6 =4 -10 |
+  vs UCI_Elo 1800 +1 =3 -16. **Rough Elo ~1480** (Stockfish at 50 ms/move; +-100-150).
+  Conclusion: training clearly helps; gains flatten at the end of the low-LR tail, so more
+  data / a bigger net (GPU run) is the next lever.
